@@ -254,12 +254,39 @@ def launch_goal_pose_node(context: LaunchContext) -> list:
     ]
 
 
+def launch_node_death_monitor(context: LaunchContext) -> list:
+    conf = context.launch_configurations
+    if conf["use_case"] != "all_components":
+        return [
+            LogInfo(msg="node_death_monitor is not launched because use_case is not all_components."),
+        ]
+
+    params = {
+        "use_sim_time": conf["use_case"] != "perception_reproducer",
+        "result_archive_path": conf["result_archive_path"],
+        "ignore_nodes": ["/node_death_monitor"],
+        "monitor_rate": float(conf.get("node_death_monitor_rate", "1.0")),
+    }
+
+    return [
+        Node(
+            package="driving_log_replayer_v2",
+            namespace="/driving_log_replayer_v2",
+            executable="node_death_monitor_node.py",
+            output="screen",
+            name="node_death_monitor",
+            parameters=[params],
+        ),
+    ]
+
+
 def launch_use_case() -> list:
     return [
         OpaqueFunction(function=add_use_case_arguments),  # after ensure_arg_compatibility
         OpaqueFunction(function=launch_autoware),
         OpaqueFunction(function=launch_optional_nodes),
         OpaqueFunction(function=launch_map_height_fitter),
+        OpaqueFunction(function=launch_node_death_monitor),
         OpaqueFunction(function=launch_evaluator_node),
         OpaqueFunction(function=launch_bag_player),
         OpaqueFunction(function=launch_bag_recorder),

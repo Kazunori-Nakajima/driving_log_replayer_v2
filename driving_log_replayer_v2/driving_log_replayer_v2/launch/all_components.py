@@ -43,4 +43,10 @@ AUTOWARE_ARGS = {
 
 NODE_PARAMS: dict[str, LaunchConfiguration] = {}
 
-USE_CASE_ARGS: list[DeclareLaunchArgument] = []
+USE_CASE_ARGS: list[DeclareLaunchArgument] = [
+    DeclareLaunchArgument(
+        "node_death_monitor_rate",
+        default_value="1.0",
+        description="Rate [Hz] for node death monitor",
+    ),
+]

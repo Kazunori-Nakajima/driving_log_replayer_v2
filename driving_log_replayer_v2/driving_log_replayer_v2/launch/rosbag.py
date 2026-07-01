@@ -154,6 +154,29 @@ def get_rosbag_timestamp_offset(play_cmd: list[str], context: LaunchContext) -> 
     return play_cmd
 
 
+def _bag_player_on_exit_actions(conf: dict) -> list:
+    shutdown_after_sleep = ExecuteProcess(cmd=["sleep", "3"], on_exit=[ShutdownOnce()])
+    if conf["record_only"] == "true" and conf["use_case"] == "all_components":
+        return [
+            ExecuteProcess(
+                cmd=[
+                    "ros2",
+                    "service",
+                    "call",
+                    "/driving_log_replayer/node_death/stop_monitoring",
+                    "std_srvs/srv/Trigger",
+                    "{}",
+                ],
+                output="screen",
+                name="stop_node_death_monitor",
+                on_exit=[shutdown_after_sleep],
+            ),
+        ]
+    if conf["record_only"] == "true":
+        return [shutdown_after_sleep]
+    return []
+
+
 def launch_bag_player(
     context: LaunchContext,
 ) -> IncludeLaunchDescription:
@@ -187,7 +210,7 @@ def launch_bag_player(
         ExecuteProcess(
             cmd=play_cmd,
             output="screen",
-            on_exit=[ExecuteProcess(cmd=["sleep", "3"], on_exit=[ShutdownOnce()])],
+            on_exit=_bag_player_on_exit_actions(conf),
         )  # If compression is enabled, it takes a long time to write the record, and if the play finishes immediately, the record will not be finished in time.
         if conf["record_only"] == "true"
         else ExecuteProcess(cmd=play_cmd, output="screen")
