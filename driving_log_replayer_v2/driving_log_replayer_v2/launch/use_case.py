@@ -256,9 +256,9 @@ def launch_goal_pose_node(context: LaunchContext) -> list:
 
 def launch_node_death_monitor(context: LaunchContext) -> list:
     conf = context.launch_configurations
-    if conf["use_case"] != "all_components":
+    if conf.get("enable_node_death_monitor", "false") != "true":
         return [
-            LogInfo(msg="node_death_monitor is not launched because use_case is not all_components."),
+            LogInfo(msg="node_death_monitor is not launched because enable_node_death_monitor is false."),
         ]
 
     params = {

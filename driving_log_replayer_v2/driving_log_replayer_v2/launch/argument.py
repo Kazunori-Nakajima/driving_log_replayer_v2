@@ -189,6 +189,16 @@ def get_launch_arguments() -> list:
         default_value="",
         description="Launch other optional nodes. Using comma separated string. Currently available is 2d_detector and 3d_detector. Ex: with_optional_nodes:=2d_detector",
     )
+    add_launch_arg(
+        "enable_node_death_monitor",
+        default_value="",
+        description="Enable node death monitor. Defaults to true.",
+    )
+    add_launch_arg(
+        "node_death_monitor_rate",
+        default_value="1.0",
+        description="Polling rate [Hz] for node death monitor.",
+    )
     return launch_arguments
 
 
@@ -267,6 +277,9 @@ def update_conf_with_dataset_info(
     # higher priority to argument than scenario
     if conf["publish_profile"] == "" and yaml_obj.get("publish_profile"):
         conf["publish_profile"] = yaml_obj["publish_profile"]
+
+    if conf.get("enable_node_death_monitor", "") == "":
+        conf["enable_node_death_monitor"] = "true"
 
 
 def prepare_paths(conf: dict) -> tuple[Path, Path, Path]:

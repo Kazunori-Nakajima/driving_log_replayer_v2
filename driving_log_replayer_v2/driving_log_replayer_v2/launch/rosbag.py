@@ -30,6 +30,7 @@ from driving_log_replayer_v2.shutdown_once import ShutdownOnce
 
 PACKAGE_SHARE = get_package_share_directory("driving_log_replayer_v2")
 QOS_PROFILE_PATH_STR = Path(PACKAGE_SHARE, "config", "qos.yaml").as_posix()
+NODE_DEATH_STOP_SERVICE = "/driving_log_replayer/node_death/stop_monitoring"
 
 
 def is_set_goal(goal_method: str, goal_pose: str | dict) -> bool:
@@ -154,27 +155,28 @@ def get_rosbag_timestamp_offset(play_cmd: list[str], context: LaunchContext) -> 
     return play_cmd
 
 
-def _bag_player_on_exit_actions(conf: dict) -> list:
-    shutdown_after_sleep = ExecuteProcess(cmd=["sleep", "3"], on_exit=[ShutdownOnce()])
-    if conf["record_only"] == "true" and conf["use_case"] == "all_components":
-        return [
-            ExecuteProcess(
-                cmd=[
-                    "ros2",
-                    "service",
-                    "call",
-                    "/driving_log_replayer/node_death/stop_monitoring",
-                    "std_srvs/srv/Trigger",
-                    "{}",
-                ],
-                output="screen",
-                name="stop_node_death_monitor",
-                on_exit=[shutdown_after_sleep],
-            ),
-        ]
+def get_bag_player_on_exit(conf: dict) -> list | None:
+    on_exit_actions: list | None = None
     if conf["record_only"] == "true":
-        return [shutdown_after_sleep]
-    return []
+        on_exit_actions = [ExecuteProcess(cmd=["sleep", "3"], on_exit=[ShutdownOnce()])]
+
+    if conf.get("enable_node_death_monitor", "false") != "true":
+        return on_exit_actions
+
+    return [
+        ExecuteProcess(
+            cmd=[
+                "ros2",
+                "service",
+                "call",
+                NODE_DEATH_STOP_SERVICE,
+                "std_srvs/srv/Trigger",
+            ],
+            output="screen",
+            name="stop_node_death_monitor",
+            on_exit=on_exit_actions,
+        ),
+    ]
 
 
 def launch_bag_player(
@@ -206,14 +208,10 @@ def launch_bag_player(
     remap_list.extend(user_defined_remap(conf))
     if len(remap_list) != 1:
         play_cmd.extend(remap_list)
-    bag_player = (
-        ExecuteProcess(
-            cmd=play_cmd,
-            output="screen",
-            on_exit=_bag_player_on_exit_actions(conf),
-        )  # If compression is enabled, it takes a long time to write the record, and if the play finishes immediately, the record will not be finished in time.
-        if conf["record_only"] == "true"
-        else ExecuteProcess(cmd=play_cmd, output="screen")
+    bag_player = ExecuteProcess(
+        cmd=play_cmd,
+        output="screen",
+        on_exit=get_bag_player_on_exit(conf),
     )
     delay_player_for_pre_task = ExecuteProcess(
         cmd=["sleep", conf["play_delay"]], on_exit=[bag_player]

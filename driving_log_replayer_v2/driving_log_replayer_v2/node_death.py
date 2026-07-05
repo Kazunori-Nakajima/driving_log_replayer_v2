@@ -63,6 +63,10 @@ def node_death_summary_path(result_archive_path: str | Path) -> Path:
     return node_death_archive_dir(result_archive_path).joinpath("summary.json")
 
 
+def node_death_result_jsonl_path(result_archive_path: str | Path) -> Path:
+    return Path(result_archive_path).joinpath("node_death_result.jsonl")
+
+
 def append_event(result_archive_path: str | Path, event: dict[str, Any]) -> None:
     events_path = node_death_events_path(result_archive_path)
     events_path.parent.mkdir(parents=True, exist_ok=True)
@@ -103,6 +107,18 @@ def build_result_payload(summary: dict[str, Any]) -> dict[str, Any]:
             }
         },
     }
+
+
+def write_node_death_result_jsonl(result_archive_path: str | Path) -> bool:
+    summary = load_summary(result_archive_path)
+    if summary is None:
+        return False
+    result_path = node_death_result_jsonl_path(result_archive_path)
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    with result_path.open("w", encoding="utf-8") as file:
+        json.dump(build_result_payload(summary), file, ensure_ascii=False, indent=2)
+        file.write("\n")
+    return True
 
 
 def update_result_jsonl(result_jsonl_path: str | Path, result_archive_path: str | Path) -> bool:

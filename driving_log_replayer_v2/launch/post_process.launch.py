@@ -33,6 +33,8 @@ from driving_log_replayer_v2.ground_segmentation.runner import (
 from driving_log_replayer_v2.launch.argument import add_use_case_arguments
 from driving_log_replayer_v2.launch.argument import ensure_arg_compatibility
 from driving_log_replayer_v2.launch.argument import get_launch_arguments
+from driving_log_replayer_v2.node_death import node_death_result_jsonl_path
+from driving_log_replayer_v2.node_death import write_node_death_result_jsonl
 from driving_log_replayer_v2.perception.runner import evaluate as evaluate_perception
 from driving_log_replayer_v2.perception_fp.runner import evaluate as evaluate_perception_fp
 from driving_log_replayer_v2.result import MultiResultEditor
@@ -199,6 +201,9 @@ def ground_segmentation() -> ProcessInfo:
 
 def planning_control(conf: dict[str, str]) -> ProcessInfo:
     # merge diagnostic result.jsonl
+    if conf.get("enable_node_death_monitor", "false") == "true":
+        write_node_death_result_jsonl(conf["result_archive_path"])
+
     diag_result_path = Path(conf["result_archive_path"]).joinpath("diag_result.jsonl")
     planning_factor_result_path = Path(conf["result_archive_path"]).joinpath(
         "planning_factor_result.jsonl"
@@ -212,6 +217,9 @@ def planning_control(conf: dict[str, str]) -> ProcessInfo:
         result_paths.append(planning_factor_result_path.as_posix())
     if metric_result_path.exists():
         result_paths.append(metric_result_path.as_posix())
+    node_death_result_path = node_death_result_jsonl_path(conf["result_archive_path"])
+    if node_death_result_path.exists():
+        result_paths.append(node_death_result_path.as_posix())
 
     if len(result_paths) == 1:
         process_list = [LogInfo(msg="No additional result.jsonl found. Abort merging result.jsonl")]
